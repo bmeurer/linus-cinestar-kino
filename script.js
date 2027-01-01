@@ -103,7 +103,8 @@ let aufschlagListe = [];
 let gewaehlt = [];
 
 let gebucht = {};
-let meineKarten = [];
+let alleKarten = [];
+let besucher = (localStorage.getItem("cinestarBesucher") || "").trim();
 
 const $ = (id) => document.getElementById(id);
 const letztesHTML = new Map();
@@ -112,6 +113,37 @@ function setHTML(id, html) {
   if (letztesHTML.get(id) === html) return;
   letztesHTML.set(id, html);
   $(id).innerHTML = html;
+}
+
+function escapeHTML(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function besucherFragen(erzwingen = false) {
+  if (besucher && !erzwingen) return besucher;
+  const eingabe = prompt(
+    "Wie heißt du? (z. B. Hannah oder Linus)",
+    besucher || ""
+  );
+  if (eingabe === null) return "";
+  const name = eingabe.trim();
+  if (!name) {
+    alert("Bitte gib einen Namen ein.");
+    return "";
+  }
+  besucher = name;
+  localStorage.setItem("cinestarBesucher", besucher);
+  return besucher;
+}
+
+function besucherAendern() {
+  if (besucherFragen(true)) {
+    kartenZeigen();
+  }
 }
 
 function zeige(id) {
@@ -238,6 +270,7 @@ function karteAusBuchung(b) {
     technik: tech,
     preis: preisZahl != null ? geld(preisZahl) : "",
     code: b.code || "",
+    besucher: String(b.besucher || "").trim(),
   };
 }
 
@@ -255,7 +288,7 @@ async function ladeBuchungen() {
       neuKarten.push(karteAusBuchung(b));
     });
     gebucht = neuGebucht;
-    meineKarten = neuKarten;
+    alleKarten = neuKarten;
     kartenAufraeumen();
   } catch (e) {
     console.error("Buchungen konnten nicht aus dem Sheet geladen werden:", e);
@@ -263,7 +296,7 @@ async function ladeBuchungen() {
 }
 
 function kartenAufraeumen() {
-  meineKarten = meineKarten.filter(
+  alleKarten = alleKarten.filter(
     (k) =>
       daten[k.tag] &&
       new Date(daten[k.tag] + "T" + (k.ende || "23:59") + ":00") > new Date()
@@ -607,6 +640,9 @@ async function jetztBuchen() {
     alert("Wähle erst einen Sitz aus.");
     return;
   }
+  const name = besucherFragen();
+  if (!name) return;
+
   await ladeBuchungen();
   if (gewaehlt.some((x) => gebucht[vorstellung]?.includes(x.id))) {
     alert("Ein Sitz wurde gerade schon gebucht. Bitte wähle einen anderen.");
@@ -627,6 +663,7 @@ async function jetztBuchen() {
         saal,
         sitze: [x.id],
         code,
+        besucher: name,
       }),
     }).then((res) => {
       if (!res.ok) throw new Error("HTTP " + res.status);
@@ -650,17 +687,34 @@ async function jetztBuchen() {
 
 function kartenZeigen() {
   kartenAufraeumen();
+  setHTML(
+    "besucherInfo",
+    besucher
+      ? `Besucher: <b>${escapeHTML(besucher)}</b> <button onclick="besucherAendern()">Name ändern</button>`
+      : `<button onclick="besucherAendern()">Namen eingeben</button>`
+  );
+
+  const meineKarten = besucher
+    ? alleKarten.filter(
+        (k) => k.besucher.toLowerCase() === besucher.toLowerCase()
+      )
+    : [];
+
   $("keineKarten").style.display = meineKarten.length ? "none" : "block";
+  $("keineKarten").textContent = besucher
+    ? `Keine Filmkarten für ${besucher} gefunden. Buche erst einen Film.`
+    : "Du hast noch keine Filmkarte. Buche erst einen Film oder gib deinen Namen ein.";
+
   setHTML(
     "kartenListe",
     meineKarten
       .map(
         (k) => `<div class="film karte">
-          <img class="plakat" src="${k.plakat}" alt="${k.film}">
-          <h3>${k.film}</h3>
-          <p>${k.tag} • ${k.zeit} bis ${k.ende} Uhr<br>Saal ${k.saal}<br>${k.sitz}<br>${k.art}<br>${k.format}${k.technik ? " • " + k.technik : ""}<br><b>${k.preis}</b></p>
-          <img class="qr" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(k.code + " " + k.film + " " + k.tag + " " + k.zeit + " Saal" + k.saal + " " + k.sitz)}" alt="QR-Code ${k.code}">
-          <p><b>${k.code}</b></p>
+          <img class="plakat" src="${k.plakat}" alt="${escapeHTML(k.film)}">
+          <h3>${escapeHTML(k.film)}</h3>
+          <p>${k.tag} • ${k.zeit} bis ${k.ende} Uhr<br>Saal ${k.saal}<br>${escapeHTML(k.sitz)}<br>${escapeHTML(k.art)}<br>${k.format}${k.technik ? " • " + escapeHTML(k.technik) : ""}<br>Besucher: <b>${escapeHTML(k.besucher)}</b><br><b>${k.preis}</b></p>
+          <img class="qr" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(k.code + " " + k.besucher + " " + k.film + " " + k.tag + " " + k.zeit + " Saal" + k.saal + " " + k.sitz)}" alt="QR-Code ${k.code}">
+          <p><b>${escapeHTML(k.code)}</b></p>
         </div>`
       )
       .join("")
