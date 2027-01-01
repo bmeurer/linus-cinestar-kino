@@ -146,19 +146,42 @@ function besucherFragen(erzwingen = false) {
   return besucher;
 }
 
-async function besucherAendern() {
-  if (besucherFragen(true)) {
-    await ladeBuchungen();
-    kartenZeigen();
+let ladeZaehler = 0;
+
+async function mitLadeOverlay(text, fn) {
+  ladeZaehler++;
+  $("ladeText").textContent = text;
+  $("ladeOverlay").classList.remove("versteckt");
+  try {
+    return await fn();
+  } finally {
+    ladeZaehler = Math.max(0, ladeZaehler - 1);
+    if (ladeZaehler === 0) {
+      $("ladeOverlay").classList.add("versteckt");
+    }
   }
 }
 
-function zeige(id) {
+async function besucherAendern() {
+  if (besucherFragen(true)) {
+    await mitLadeOverlay("Filmkarten werden geladen…", async () => {
+      await ladeBuchungen();
+      kartenZeigen();
+    });
+  }
+}
+
+function zeige(id, mitLaden = true) {
   document.querySelectorAll(".seite").forEach((s) => s.classList.remove("aktiv"));
   $(id).classList.add("aktiv");
   if (id === "karten") {
     kartenZeigen();
-    ladeBuchungen().then(kartenZeigen);
+    if (mitLaden) {
+      mitLadeOverlay("Filmkarten werden geladen…", async () => {
+        await ladeBuchungen();
+        kartenZeigen();
+      });
+    }
   }
   if (id === "programm") {
     aktuellZeigen();
@@ -593,7 +616,7 @@ async function buchenOeffnen(z, s, f, t) {
   gewaehlt = [];
   vorstellung = tag + "|" + zeit + "|Saal" + saal;
   aufschlaege();
-  await ladeBuchungen();
+  await mitLadeOverlay("Sitzplan wird geladen…", ladeBuchungen);
 
   const film = filme[filmNr];
   $("buchTitel").textContent =
@@ -652,46 +675,60 @@ async function jetztBuchen() {
   const name = besucherFragen();
   if (!name) return;
 
-  await ladeBuchungen();
-  if (gewaehlt.some((x) => gebucht[vorstellung]?.includes(x.id))) {
+  const gebuchtStatus = await mitLadeOverlay(
+    "Buchung wird gespeichert…",
+    async () => {
+      await ladeBuchungen();
+      if (gewaehlt.some((x) => gebucht[vorstellung]?.includes(x.id))) {
+        return "belegt";
+      }
+
+      const film = filme[filmNr];
+      const anfragen = gewaehlt.map((x) => {
+        const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+        return fetch(sheetsUrlMitBesucher(name), {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            film: film.titel,
+            tag,
+            uhrzeit: zeit,
+            saal,
+            sitze: [x.id],
+            code,
+            besucher: name,
+          }),
+        }).then((res) => {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        });
+      });
+
+      try {
+        await Promise.all(anfragen);
+      } catch (err) {
+        console.error("Buchung konnte nicht im Sheet gespeichert werden:", err);
+        return "fehler";
+      }
+
+      gewaehlt = [];
+      await ladeBuchungen();
+      return "ok";
+    }
+  );
+
+  if (gebuchtStatus === "belegt") {
     alert("Ein Sitz wurde gerade schon gebucht. Bitte wähle einen anderen.");
     buchenOeffnen(zeit, saal, format, technik);
     return;
   }
-
-  const film = filme[filmNr];
-  const anfragen = gewaehlt.map((x) => {
-    const code = Math.random().toString(36).slice(2, 8).toUpperCase();
-    return fetch(sheetsUrlMitBesucher(name), {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        film: film.titel,
-        tag,
-        uhrzeit: zeit,
-        saal,
-        sitze: [x.id],
-        code,
-        besucher: name,
-      }),
-    }).then((res) => {
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return res.json();
-    });
-  });
-
-  try {
-    await Promise.all(anfragen);
-  } catch (err) {
-    console.error("Buchung konnte nicht im Sheet gespeichert werden:", err);
+  if (gebuchtStatus === "fehler") {
     alert("Fehler beim Speichern der Buchung im Google Sheet.");
     return;
   }
 
-  gewaehlt = [];
-  await ladeBuchungen();
   alert("Gebucht! Deine Filmkarten sind jetzt bei Filmkarten.");
-  zeige("karten");
+  zeige("karten", false);
 }
 
 async function stornieren(index) {
@@ -705,31 +742,37 @@ async function stornieren(index) {
     return;
   }
 
-  try {
-    const res = await fetch(sheetsUrlMitBesucher(besucher), {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        action: "stornieren",
-        code: k.code,
-        sitz: k.sitz,
-        besucher,
-      }),
-    });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const antwort = await res.json();
-    if (!antwort.ok) {
-      alert(antwort.fehler || "Stornierung fehlgeschlagen.");
-      return;
+  const ergebnis = await mitLadeOverlay("Ticket wird storniert…", async () => {
+    try {
+      const res = await fetch(sheetsUrlMitBesucher(besucher), {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "stornieren",
+          code: k.code,
+          sitz: k.sitz,
+          besucher,
+        }),
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const antwort = await res.json();
+      if (!antwort.ok) {
+        return { ok: false, fehler: antwort.fehler || "Stornierung fehlgeschlagen." };
+      }
+    } catch (err) {
+      console.error("Fehler beim Stornieren:", err);
+      return { ok: false, fehler: "Fehler beim Stornieren der Buchung im Google Sheet." };
     }
-  } catch (err) {
-    console.error("Fehler beim Stornieren:", err);
-    alert("Fehler beim Stornieren der Buchung im Google Sheet.");
+
+    await ladeBuchungen();
+    kartenZeigen();
+    return { ok: true };
+  });
+
+  if (!ergebnis.ok) {
+    alert(ergebnis.fehler);
     return;
   }
-
-  await ladeBuchungen();
-  kartenZeigen();
   alert("Ticket wurde storniert.");
 }
 
@@ -788,7 +831,10 @@ function init() {
   kartenZeigen();
   aktuellZeigen();
   morgenZeigen();
-  ladeBuchungen().then(kartenZeigen);
+  mitLadeOverlay("Buchungen werden geladen…", async () => {
+    await ladeBuchungen();
+    kartenZeigen();
+  });
 
   setInterval(async () => {
     await ladeBuchungen();
