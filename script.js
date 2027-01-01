@@ -1,5 +1,5 @@
 const SHEETS_URL =
-  "https://script.google.com/macros/s/AKfycby-GurKz4rwDGUe2pN9qpnwYYVq8s4mJXDbQaCYiXB2PnJdcbkS9Yc1CvTZoFfvXNWj/exec";
+  "https://script.google.com/macros/s/AKfycbw_W6FNNIJq2HNRp7cdTnKdhHqHajB-fvnU86f_Z8KDm5RIKTpZG_5ZvuBdii7iTlY9/exec";
 
 const preise = {
   Superparkett: 2,
