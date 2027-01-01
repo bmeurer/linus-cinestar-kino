@@ -26,21 +26,40 @@ button {
   cursor: pointer;
 }
 
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 nav button {
   background: #7f1d1d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  margin: 0;
+  padding: 0 16px;
+  box-sizing: border-box;
 }
 
 .nav-badge {
-  display: inline-block;
-  min-width: 1.4em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
   margin-left: 6px;
-  padding: 2px 6px;
+  padding: 0 6px;
+  box-sizing: border-box;
   border-radius: 999px;
   background: #facc15;
   color: #071022;
   font-size: 12px;
-  line-height: 1.2;
-  vertical-align: middle;
+  line-height: 1;
 }
 
 .ticket {
