@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CineStar Kino</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>🎬 CineStar Kino</h1>
+    <nav>
+      <button onclick="zeige('start')">Startseite</button>
+      <button onclick="zeige('programm')">Programm</button>
+      <button onclick="zeige('vorschau')">Vorschau</button>
+      <button onclick="zeige('saele')">Säle</button>
+      <button onclick="zeige('preise')">Preise &amp; Infos</button>
+      <button onclick="zeige('karten')">Filmkarten</button>
+    </nav>
+  </header>
+
+  <section id="start" class="seite aktiv">
+    <h2>Willkommen im CineStar</h2>
+    <h2>Allgemeine Infos zum Kino</h2>
+    <div class="box">
+      <p>📍 Kinostraße 1, 85521 Ottobrunn</p>
+      <p>🕐 Täglich von 10:30 bis 23:00 Uhr geöffnet</p>
+      <p>⏰ Bitte 15 Minuten vor Filmbeginn im Kino sein</p>
+      <p>🍿 Popcorn, Nachos, Getränke und Süßigkeiten</p>
+      <p>♿ Barrierefrei</p>
+      <p>🚗 Parkplätze direkt vor dem Kino</p>
+    </div>
+    <p>Diese 3 Filme laufen als nächstes:</p>
+    <div class="filme" id="startFilme"></div>
+  </section>
+
+  <section id="programm" class="seite">
+    <h2>Programm</h2>
+    <button onclick="programmAnsicht(0)">Alle Filme</button>
+    <button onclick="programmAnsicht(1)">Aktuelles Programm</button>
+    <button onclick="programmAnsicht(2)">Morgiges Programm</button>
+    <div id="alleFilme">
+      <p>Alle Filme, die gerade laufen:</p>
+      <div class="filme" id="filme"></div>
+    </div>
+    <div id="aktuellesProgramm" class="versteckt"></div>
+    <div id="morgigesProgramm" class="versteckt"></div>
+  </section>
+
+  <section id="zeiten" class="seite">
+    <button onclick="zeige('programm')">← Zurück</button>
+    <h2 id="filmTitel"></h2>
+    <img id="filmPlakat" class="plakat" alt="Filmplakat">
+    <p id="filmInfo"></p>
+    <div id="zeitenListe"></div>
+  </section>
+
+  <section id="vorschau" class="seite">
+    <h2>Vorschau / Preview</h2>
+    <div class="filme" id="vorschauFilme"></div>
+  </section>
+
+  <section id="saele" class="seite">
+    <h2>Säle nur angucken</h2>
+    <button onclick="saalZeigen(1)">Saal 1</button>
+    <button onclick="saalZeigen(2)">Saal 2</button>
+    <button onclick="saalZeigen(3)">Saal 3</button>
+    <button onclick="saalZeigen(4)">Saal 4</button>
+    <div id="saalAnsicht"></div>
+  </section>
+
+  <section id="buchen" class="seite">
+    <button onclick="zeige('zeiten')">← Zurück zu den Zeiten</button>
+    <h2 id="buchTitel"></h2>
+    <img id="buchPlakat" class="plakat" alt="Filmplakat">
+    <div id="buchSaal"></div>
+    <div class="box">
+      <p id="auswahl">Noch keine Sitze gewählt</p>
+      <p id="gesamt">Gesamt zu bezahlen: 0,00 €</p>
+      <button class="ticket" onclick="jetztBuchen()">Jetzt buchen</button>
+    </div>
+  </section>
+
+  <section id="karten" class="seite">
+    <h2>Meine Filmkarten</h2>
+    <p id="keineKarten">Du hast noch keine Filmkarte. Buche erst einen Film.</p>
+    <div class="filme" id="kartenListe"></div>
+  </section>
+
+  <section id="preise" class="seite">
+    <h2>Preise</h2>
+    <table>
+      <tr><td>Superparkett</td><td>2,00 €</td></tr>
+      <tr><td>Parkett</td><td>4,00 €</td></tr>
+      <tr><td>Loge</td><td>6,00 €</td></tr>
+      <tr><td>Premiumsessel</td><td>8,00 €</td></tr>
+      <tr><td>D-Box</td><td>12,00 €</td></tr>
+      <tr><td>Premiumcouch (Partnersitz, 10 € pro Platz)</td><td>20,00 €</td></tr>
+    </table>
+    <h2>Aufschläge</h2>
+    <table>
+      <tr><td>3D</td><td>1,50 €</td></tr>
+      <tr><td>Dolby Atmos</td><td>1,00 €</td></tr>
+      <tr><td>4K</td><td>0,50 €</td></tr>
+      <tr><td>Preview</td><td>1,00 €</td></tr>
+      <tr><td>Überlänge ab 2 Stunden</td><td>0,50 €</td></tr>
+      <tr><td>Überlänge ab 3 Stunden</td><td>1,00 €</td></tr>
+      <tr><td>OV Originalfassung</td><td>kein Aufschlag</td></tr>
+    </table>
+    <h2>Technik</h2>
+    <p>Dolby Atmos • 3D • 4K • OV Originalfassung • D-Box • Preview</p>
+  </section>
+
+  <script id="filmdaten" type="application/json">
+{
+  "tage": [
+    { "label": "31.12.", "datum": "2026-12-31" },
+    { "label": "01.01.", "datum": "2027-01-01" },
+    { "label": "02.01.", "datum": "2027-01-02" },
+    { "label": "03.01.", "datum": "2027-01-03" }
+  ],
+  "filme": [
+    {
+      "titel": "Angry Birds 1",
+      "dauer": 97,
+      "plakat": "https://app.filmcase.ir/uploads/video_thumb/2709.jpg",
+      "vorschau": false,
+      "vorstellungen": [
+        { "tag": "31.12.", "uhrzeit": "10:10", "saal": 3, "technik": "4K", "format": "2D" },
+        { "tag": "31.12.", "uhrzeit": "13:41", "saal": 2, "technik": "Dolby Atmos, D-Box", "format": "3D" },
+        { "tag": "01.01.", "uhrzeit": "10:10", "saal": 4, "technik": "4K", "format": "2D" },
+        { "tag": "01.01.", "uhrzeit": "15:37", "saal": 3, "technik": "4K", "format": "3D" },
+        { "tag": "02.01.", "uhrzeit": "12:10", "saal": 1, "technik": "", "format": "2D" },
+        { "tag": "02.01.", "uhrzeit": "15:48", "saal": 2, "technik": "Dolby Atmos, D-Box", "format": "3D" },
+        { "tag": "03.01.", "uhrzeit": "10:00", "saal": 4, "technik": "4K", "format": "3D" },
+        { "tag": "03.01.", "uhrzeit": "16:00", "saal": 4, "technik": "4K", "format": "3D" }
+      ]
+    },
+    {
+      "titel": "Angry Birds 2",
+      "dauer": 97,
+      "plakat": "https://image.tmdb.org/t/p/w400/eYEPKIYVKDRf2ICPy8YvkuqR6iz.jpg",
+      "vorschau": false,
+      "vorstellungen": [
+        { "tag": "31.12.", "uhrzeit": "10:10", "saal": 4, "technik": "4K", "format": "3D" },
+        { "tag": "31.12.", "uhrzeit": "13:41", "saal": 3, "technik": "4K", "format": "3D" },
+        { "tag": "01.01.", "uhrzeit": "10:10", "saal": 3, "technik": "4K", "format": "2D" },
+        { "tag": "01.01.", "uhrzeit": "15:22", "saal": 4, "technik": "4K", "format": "3D" },
+        { "tag": "02.01.", "uhrzeit": "12:23", "saal": 2, "technik": "Dolby Atmos, D-Box", "format": "3D" },
+        { "tag": "03.01.", "uhrzeit": "12:00", "saal": 2, "technik": "Dolby Atmos, D-Box", "format": "2D" },
+        { "tag": "03.01.", "uhrzeit": "14:00", "saal": 2, "technik": "Dolby Atmos, D-Box", "format": "3D" },
+        { "tag": "03.01.", "uhrzeit": "17:47", "saal": 4, "technik": "4K", "format": "3D" }
+      ]
+    },
+    {
+      "titel": "Ice Age 1",
+      "dauer": 81,
+      "plakat": "https://i.ebayimg.com/images/g/f3YAAOSwGeFmFrCW/s-l1600.jpg",
+      "vorschau": false,
+      "vorstellungen": [
+        { "tag": "31.12.", "uhrzeit": "11:57", "saal": 4, "technik": "4K", "format": "3D" },
+        { "tag": "31.12.", "uhrzeit": "12:10", "saal": 1, "technik": "", "format": "3D" },
+        { "tag": "01.01.", "uhrzeit": "10:10", "saal": 1, "technik": "", "format": "2D" },
+        { "tag": "01.01.", "uhrzeit": "13:51", "saal": 2, "technik": "Dolby Atmos, D-Box", "format": "3D" },
+        { "tag": "03.01.", "uhrzeit": "17:50", "saal": 3, "technik": "4K", "format": "3D" }
+      ]
+    },
+    {
+      "titel": "Ice Age 2",
+      "dauer": 91,
+      "plakat": "https://gun.az/media/5430/662_screening-of-the-film-ice-age-2rsd_cover.jpg",
+      "vorschau": false,
+      "vorstellungen": [
+        { "tag": "31.12.", "uhrzeit": "12:00", "saal": 2, "technik": "Dolby Atmos, D-Box", "format": "3D" },
+        { "tag": "01.01.", "uhrzeit": "12:10", "saal": 2, "technik": "Dolby Atmos, D-Box", "format": "2D" },
+        { "tag": "01.01.", "uhrzeit": "13:41", "saal": 4, "technik": "4K", "format": "3D" },
+        { "tag": "02.01.", "uhrzeit": "12:03", "saal": 3, "technik": "4K", "format": "2D" },
+        { "tag": "02.01.", "uhrzeit": "13:57", "saal": 1, "technik": "", "format": "2D" },
+        { "tag": "02.01.", "uhrzeit": "15:37", "saal": 3, "technik": "4K", "format": "2D" },
+        { "tag": "03.01.", "uhrzeit": "12:00", "saal": 4, "technik": "4K", "format": "3D" }
+      ]
+    },
+    {
+      "titel": "Ice Age 3",
+      "dauer": 94,
+      "plakat": "https://cdn.europosters.eu/image/750/-i10259.jpg",
+      "vorschau": false,
+      "vorstellungen": [
+        { "tag": "31.12.", "uhrzeit": "11:57", "saal": 3, "technik": "4K", "format": "3D" },
+        { "tag": "31.12.", "uhrzeit": "13:28", "saal": 4, "technik": "4K", "format": "3D" },
+        { "tag": "31.12.", "uhrzeit": "15:28", "saal": 2, "technik": "Dolby Atmos, D-Box", "format": "3D" },
+        { "tag": "01.01.", "uhrzeit": "11:41", "saal": 1, "technik": "", "format": "2D" },
+        { "tag": "01.01.", "uhrzeit": "11:57", "saal": 4, "technik": "4K", "format": "3D" },
+        { "tag": "02.01.", "uhrzeit": "11:48", "saal": 4, "technik": "4K", "format": "2D" },
+        { "tag": "03.01.", "uhrzeit": "14:00", "saal": 3, "technik": "4K", "format": "2D" }
+      ]
+    },
+    {
+      "titel": "Die Gangster Gang",
+      "dauer": 100,
+      "plakat": "https://upload.wikimedia.org/wikipedia/en/0/00/The_Bad_Guys_poster.jpeg",
+      "vorschau": false,
+      "vorstellungen": [
+        { "tag": "31.12.", "uhrzeit": "10:10", "saal": 2, "technik": "Dolby Atmos, D-Box", "format": "3D" },
+        { "tag": "31.12.", "uhrzeit": "15:28", "saal": 3, "technik": "4K", "format": "3D" },
+        { "tag": "01.01.", "uhrzeit": "11:57", "saal": 3, "technik": "4K", "format": "3D" },
+        { "tag": "01.01.", "uhrzeit": "13:47", "saal": 3, "technik": "4K", "format": "3D" },
+        { "tag": "02.01.", "uhrzeit": "15:00", "saal": 4, "technik": "", "format": "2D" },
+        { "tag": "03.01.", "uhrzeit": "10:00", "saal": 3, "technik": "4K", "format": "3D" },
+        { "tag": "03.01.", "uhrzeit": "12:00", "saal": 1, "technik": "", "format": "2D" },
+        { "tag": "03.01.", "uhrzeit": "16:00", "saal": 3, "technik": "4K", "format": "3D" }
+      ]
+    },
+    {
+      "titel": "Woodwalkers Teil 1",
+      "dauer": 103,
+      "plakat": "https://image.tmdb.org/t/p/w500/bC1r04ohuxv5feaGDzQ0lXz7Bbl.jpg",
+      "vorschau": true,
+      "vorschauText": "Preview am 02.01.\nErstes Mal um 10:10 Uhr in Saal 3",
+      "buchbar": true,
+      "vorstellungen": [
+        { "tag": "02.01.", "uhrzeit": "10:10", "saal": 3, "technik": "Preview, 4K", "format": "3D" },
+        { "tag": "02.01.", "uhrzeit": "10:30", "saal": 2, "technik": "Preview, Dolby Atmos, D-Box", "format": "3D" },
+        { "tag": "02.01.", "uhrzeit": "13:44", "saal": 3, "technik": "Preview, 4K", "format": "3D" },
+        { "tag": "02.01.", "uhrzeit": "17:00", "saal": 4, "technik": "Preview, 4K", "format": "3D" }
+      ]
+    },
+    {
+      "titel": "Ice Age 4",
+      "dauer": 88,
+      "plakat": "https://www.moviemw.com/assets/movie_poster/3/3a6b22199a4dc3e64cd4dc2d4871b83d.jpg",
+      "vorschau": true,
+      "vorschauText": "Preview am 02.01.\nErstes Mal um 10:10 Uhr in Saal 4",
+      "buchbar": true,
+      "vorstellungen": [
+        { "tag": "02.01.", "uhrzeit": "10:10", "saal": 4, "technik": "Preview, 4K", "format": "3D" },
+        { "tag": "02.01.", "uhrzeit": "14:10", "saal": 2, "technik": "Preview, Dolby Atmos, D-Box", "format": "3D" },
+        { "tag": "02.01.", "uhrzeit": "17:00", "saal": 1, "technik": "Preview", "format": "3D" },
+        { "tag": "02.01.", "uhrzeit": "17:18", "saal": 3, "technik": "Preview, 4K", "format": "3D" }
+      ]
+    },
+    {
+      "titel": "Ice Age 5",
+      "dauer": 94,
+      "plakat": "https://img.goldposter.com/2016/08/ice-age-5_poster_goldposter_com_28.jpg",
+      "vorschau": true,
+      "vorschauText": "Preview am 03.01.\nErstes Mal um 10:00 Uhr in Saal 2",
+      "buchbar": true,
+      "vorstellungen": [
+        { "tag": "03.01.", "uhrzeit": "10:00", "saal": 2, "technik": "Preview, Dolby Atmos, D-Box, 4K", "format": "3D" },
+        { "tag": "03.01.", "uhrzeit": "12:00", "saal": 3, "technik": "Preview, 4K", "format": "3D" },
+        { "tag": "03.01.", "uhrzeit": "14:00", "saal": 4, "technik": "Preview, 4K", "format": "3D" },
+        { "tag": "03.01.", "uhrzeit": "16:00", "saal": 1, "technik": "Preview", "format": "3D" },
+        { "tag": "03.01.", "uhrzeit": "17:00", "saal": 2, "technik": "", "format": "3D" }
+      ]
+    },
+    {
+      "titel": "Hoppers",
+      "dauer": null,
+      "plakat": "https://images.theposterdb.com/prod/public/images/posters/optimized/movies/2340047/ZjGKZUqH1KIdG2jct1o2hn26HSqpCQTl2bjdOnZb.webp",
+      "vorschau": true,
+      "vorschauText": "Ab 4. Januar bei uns im Kino",
+      "buchbar": false,
+      "vorstellungen": []
+    }
+  ]
+}
+  </script>
+  <script src="script.js"></script>
+</body>
+</html>

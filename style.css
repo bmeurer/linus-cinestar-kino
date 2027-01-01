@@ -1,0 +1,273 @@
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #071022;
+  color: #fff;
+  text-align: center;
+}
+
+header {
+  background: #dc2626;
+  padding: 18px;
+}
+
+h1 {
+  margin: 0;
+}
+
+button {
+  border: 0;
+  border-radius: 12px;
+  padding: 11px 16px;
+  margin: 4px;
+  background: #2563eb;
+  color: #fff;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+nav button {
+  background: #7f1d1d;
+}
+
+.ticket {
+  background: #dc2626 !important;
+}
+
+.seite {
+  display: none;
+  padding: 18px;
+}
+
+.aktiv {
+  display: block;
+}
+
+.filme {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: center;
+}
+
+.film {
+  width: 205px;
+  background: #111827;
+  border-radius: 18px;
+  padding: 12px;
+  cursor: pointer;
+}
+
+.film img {
+  width: 100%;
+  height: 280px;
+  object-fit: cover;
+  border-radius: 14px;
+}
+
+.plakat {
+  width: 180px;
+  border-radius: 16px;
+}
+
+.zeit {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  max-width: 820px;
+  margin: 9px auto;
+  background: #111827;
+  padding: 13px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.zeit-plakat {
+  width: 45px;
+  height: 65px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.zeiten-tag {
+  text-align: left;
+  max-width: 820px;
+  margin: 22px auto 8px;
+}
+
+.trailer-btn {
+  background: #111827;
+}
+
+.badge {
+  padding: 6px 12px;
+  border-radius: 8px;
+}
+
+.badge-3d {
+  background: #2563eb;
+}
+
+.badge-2d {
+  background: #475569;
+}
+
+.buchbar-hinweis {
+  color: #22c55e;
+}
+
+.leinwand {
+  background: #1e293b;
+  max-width: 700px;
+  margin: 16px auto;
+  padding: 13px;
+  border-radius: 14px;
+  letter-spacing: 4px;
+  font-weight: bold;
+}
+
+.tueren {
+  display: flex;
+  justify-content: flex-start;
+  max-width: 1050px;
+  margin: auto;
+}
+
+.tuer {
+  background: #22c55e;
+  padding: 11px;
+  border-radius: 12px;
+  font-weight: bold;
+}
+
+.reihe {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  margin: 7px;
+}
+
+.treppe {
+  background: #334155;
+  width: 78px;
+  padding: 11px 4px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.sitz {
+  width: 56px;
+  height: 58px;
+  margin: 0;
+  padding: 0 0 15px;
+  border-radius: 20px 20px 12px 12px;
+  color: inherit;
+  box-shadow:
+    -8px 15px 0 -3px currentColor,
+    8px 15px 0 -3px currentColor,
+    inset 0 -17px 0 rgba(255, 255, 255, 0.35);
+}
+
+.sitz span {
+  color: #fff;
+}
+
+.couch {
+  width: 120px;
+}
+
+.Superparkett {
+  background: #14b8a6;
+  color: #14b8a6;
+}
+
+.Parkett {
+  background: #38bdf8;
+  color: #38bdf8;
+}
+
+.Loge {
+  background: #2563eb;
+  color: #2563eb;
+}
+
+.Premiumsessel {
+  background: #ec4899;
+  color: #ec4899;
+}
+
+.DBox {
+  background: #f97316;
+  color: #f97316;
+}
+
+.Premiumcouch {
+  background: #9333ea;
+  color: #9333ea;
+}
+
+.belegt {
+  background: #475569 !important;
+  color: #475569 !important;
+  opacity: 0.6;
+}
+
+.gewaehlt {
+  outline: 4px solid #fff;
+  transform: scale(1.1);
+}
+
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: center;
+  margin: 26px;
+  align-items: center;
+}
+
+table {
+  margin: auto;
+  border-collapse: collapse;
+  background: #111827;
+}
+
+td {
+  padding: 11px 22px;
+  border-bottom: 1px solid #334155;
+}
+
+.box {
+  max-width: 740px;
+  margin: 16px auto;
+  background: #111827;
+  padding: 17px;
+  border-radius: 16px;
+}
+
+.karte {
+  width: 270px;
+  background: #fff;
+  color: #000;
+  border-radius: 20px;
+  padding: 15px;
+}
+
+.karte .plakat {
+  width: 125px;
+}
+
+.qr {
+  width: 165px;
+  height: 165px;
+}
+
+.gelb {
+  color: #facc15;
+}
+
+.versteckt {
+  display: none;
+}

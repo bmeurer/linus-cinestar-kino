@@ -1,0 +1,616 @@
+const SHEETS_URL =
+  "https://script.google.com/macros/s/AKfycbwg4RfXwRSwKEZ24Pym2fgFNBoeILZ891uUkjWM-KNAqqyE2OI344m9GvwLBDepdAmL/exec";
+
+const preise = {
+  Superparkett: 2,
+  Parkett: 4,
+  Loge: 6,
+  Premiumsessel: 8,
+  DBox: 12,
+  Premiumcouch: 20,
+};
+
+const namen = {
+  Superparkett: "Superparkett",
+  Parkett: "Parkett",
+  Loge: "Loge",
+  Premiumsessel: "Premiumsessel",
+  DBox: "D-Box",
+  Premiumcouch: "Premiumcouch (Partnersitz)",
+};
+
+const farben = {
+  Superparkett: "#14b8a6",
+  Parkett: "#38bdf8",
+  Loge: "#2563eb",
+  Premiumsessel: "#ec4899",
+  DBox: "#f97316",
+  Premiumcouch: "#9333ea",
+};
+
+const R = (art, anzahl) => Array(anzahl).fill(art);
+
+const saele = {
+  1: {
+    reihen: [
+      R("Parkett", 6),
+      R("Parkett", 6),
+      R("Parkett", 6),
+      R("Loge", 6),
+      R("Loge", 6),
+      R("Loge", 6),
+      R("Loge", 6),
+    ],
+    couch: 0,
+    couchReihen: 0,
+  },
+  2: {
+    reihen: [
+      R("Parkett", 6),
+      R("Parkett", 6),
+      R("Parkett", 6),
+      R("DBox", 6),
+      R("Loge", 6),
+      R("Loge", 6),
+      R("Loge", 6),
+    ],
+    couch: 4,
+    couchReihen: 1,
+  },
+  3: {
+    reihen: [
+      R("Superparkett", 4),
+      R("Parkett", 4),
+      R("Parkett", 4),
+      R("Loge", 4),
+      R("Loge", 4),
+    ],
+    couch: 0,
+    couchReihen: 0,
+  },
+  4: {
+    reihen: [
+      R("Parkett", 6),
+      R("Parkett", 6),
+      R("Loge", 6),
+      R("Loge", 6),
+    ],
+    couch: 3,
+    couchReihen: 2,
+  },
+};
+
+const saalTitel = {
+  1: "Saal 1 - 2D - 3D",
+  2: "Saal 2 - Dolby Atmos - D-Box - 3D - 2D - 4K - OV",
+  3: "Saal 3 - 4K - 2D - 3D",
+  4: "Saal 4 - 2D - 3D - 4K - OV Originalfassung",
+};
+
+let tage = [];
+let daten = {};
+let filme = [];
+
+let filmNr = 0;
+let tag = "";
+let vorstellung = "";
+let zeit = "";
+let saal = 1;
+let format = "";
+let technik = "";
+let aufschlag = 0;
+let aufschlagListe = [];
+let gewaehlt = [];
+
+let gebucht = JSON.parse(localStorage.getItem("cinestarGebucht3") || "{}");
+let meineKarten = JSON.parse(localStorage.getItem("cinestarKarten") || "[]");
+
+const $ = (id) => document.getElementById(id);
+
+function speichern() {
+  localStorage.setItem("cinestarGebucht3", JSON.stringify(gebucht));
+  localStorage.setItem("cinestarKarten", JSON.stringify(meineKarten));
+}
+
+function zeige(id) {
+  document.querySelectorAll(".seite").forEach((s) => s.classList.remove("aktiv"));
+  $(id).classList.add("aktiv");
+  if (id === "karten") kartenZeigen();
+  if (id === "programm") {
+    aktuellZeigen();
+    morgenZeigen();
+  }
+}
+
+function geld(n) {
+  return n.toFixed(2).replace(".", ",") + " €";
+}
+
+function ende(z, dauer) {
+  const teile = z.split(":");
+  const minuten = +teile[0] * 60 + +teile[1] + dauer;
+  return (
+    String(Math.floor(minuten / 60)).padStart(2, "0") +
+    ":" +
+    String(minuten % 60).padStart(2, "0")
+  );
+}
+
+function vorbei(tg, z, dauer) {
+  const endzeit = new Date(daten[tg] + "T" + z + ":00");
+  endzeit.setMinutes(endzeit.getMinutes() + dauer);
+  return endzeit <= new Date();
+}
+
+function kommend(film, tg) {
+  return film.vorstellungen.filter(
+    (v) => v.tag === tg && !vorbei(tg, v.uhrzeit, film.dauer)
+  );
+}
+
+function zeitNormal(z) {
+  let str = String(z);
+  if (str.includes("T")) str = str.split("T")[1].slice(0, 5);
+  const teile = str.split(":");
+  return (
+    String(teile[0]).padStart(2, "0") +
+    ":" +
+    String(teile[1] || 0).padStart(2, "0")
+  );
+}
+
+async function ladeBuchungen() {
+  try {
+    const liste = await (await fetch(SHEETS_URL)).json();
+    liste.forEach((b) => {
+      const k = b.tag + "|" + zeitNormal(b.uhrzeit) + "|Saal" + b.saal;
+      gebucht[k] = gebucht[k] || [];
+      if (!gebucht[k].includes(b.sitz)) gebucht[k].push(b.sitz);
+    });
+    speichern();
+  } catch (e) {
+    // Offline oder Google Sheets gerade nicht erreichbar
+  }
+}
+
+function kartenAufraeumen() {
+  meineKarten = meineKarten.filter(
+    (k) =>
+      daten[k.tag] &&
+      new Date(daten[k.tag] + "T" + (k.ende || "23:59") + ":00") > new Date()
+  );
+  speichern();
+}
+
+function heuteTag() {
+  const heute = new Date().toISOString().slice(0, 10);
+  return (
+    tage.find((t) => daten[t] === heute) ||
+    tage.find((t) => new Date(daten[t]) > new Date()) ||
+    tage[0]
+  );
+}
+
+function morgenTag() {
+  const i = tage.indexOf(heuteTag());
+  return tage[i + 1] || null;
+}
+
+function programmAnsicht(a) {
+  $("alleFilme").style.display = a === 0 ? "block" : "none";
+  $("aktuellesProgramm").style.display = a === 1 ? "block" : "none";
+  $("morgigesProgramm").style.display = a === 2 ? "block" : "none";
+  if (a === 1) aktuellZeigen();
+  if (a === 2) morgenZeigen();
+}
+
+function badge(f) {
+  const cls = f === "3D" ? "badge-3d" : "badge-2d";
+  return `<b class="badge ${cls}">${f}</b>`;
+}
+
+function programmListe(tg, titel) {
+  if (!tg) return `<h3 class="gelb">${titel}</h3><p>Kein Programm mehr.</p>`;
+  const liste = [];
+  filme.forEach((film, i) =>
+    kommend(film, tg).forEach((v) => liste.push({ i, film, v }))
+  );
+  liste.sort((a, b) => a.v.uhrzeit.localeCompare(b.v.uhrzeit));
+  return (
+    `<h3 class="gelb">${titel}, ${tg}</h3>` +
+    (liste.length
+      ? liste
+          .map(
+            (x) => `<div class="zeit" onclick="filmOeffnen(${x.i})">
+              <img class="zeit-plakat" src="${x.film.plakat}" alt="${x.film.titel}">
+              <b>${x.film.titel}</b>
+              <span><b class="gelb">${x.v.uhrzeit} Uhr</b><br><small>endet ${ende(x.v.uhrzeit, x.film.dauer)} Uhr</small></span>
+              <span>Saal ${x.v.saal}</span><small>${x.v.technik}</small>${badge(x.v.format)}
+            </div>`
+          )
+          .join("")
+      : "<p>Kein Film mehr.</p>")
+  );
+}
+
+function aktuellZeigen() {
+  $("aktuellesProgramm").innerHTML = programmListe(
+    heuteTag(),
+    "Aktuelles Programm heute"
+  );
+}
+
+function morgenZeigen() {
+  $("morgigesProgramm").innerHTML = programmListe(
+    morgenTag(),
+    "Morgiges Programm"
+  );
+}
+
+function saalProgramm(s) {
+  return (
+    `<h3>Das läuft in Saal ${s} in den nächsten Tagen:</h3>` +
+    tage
+      .map((tg) => {
+        const liste = [];
+        filme.forEach((film, i) =>
+          kommend(film, tg)
+            .filter((v) => v.saal === s)
+            .forEach((v) => liste.push({ i, film, v }))
+        );
+        liste.sort((a, b) => a.v.uhrzeit.localeCompare(b.v.uhrzeit));
+        return (
+          `<h3 class="gelb">${tg}</h3>` +
+          (liste.length
+            ? liste
+                .map(
+                  (x) => `<div class="zeit" onclick="filmOeffnen(${x.i})">
+                    <img class="zeit-plakat" src="${x.film.plakat}" alt="${x.film.titel}">
+                    <b>${x.film.titel}</b>
+                    <span><b class="gelb">${x.v.uhrzeit} Uhr</b><br><small>endet ${ende(x.v.uhrzeit, x.film.dauer)} Uhr</small></span>
+                    <small>${x.v.technik}</small>${badge(x.v.format)}
+                  </div>`
+                )
+                .join("")
+            : "<p>Kein Film mehr.</p>")
+        );
+      })
+      .join("")
+  );
+}
+
+function filmKarten() {
+  const karte = (film, i, extra = "") =>
+    `<div class="film" onclick="filmOeffnen(${i})">
+      <img src="${film.plakat}" alt="${film.titel}">
+      <h3>${film.titel}</h3>
+      <p>${film.dauer} Min.</p>${extra}
+    </div>`;
+
+  $("filme").innerHTML = filme
+    .map((film, i) => (film.vorschau ? "" : karte(film, i)))
+    .join("");
+
+  const naechste = [];
+  tage.forEach((tg) =>
+    filme.forEach((film, i) =>
+      kommend(film, tg).forEach((v) =>
+        naechste.push({
+          i,
+          film,
+          tg,
+          v,
+          start: new Date(daten[tg] + "T" + v.uhrzeit + ":00"),
+        })
+      )
+    )
+  );
+  naechste.sort((a, b) => a.start - b.start);
+
+  const gesehen = [];
+  const top3 = naechste
+    .filter((x) => (gesehen.includes(x.i) ? false : (gesehen.push(x.i), true)))
+    .slice(0, 3);
+
+  $("startFilme").innerHTML = top3.length
+    ? top3
+        .map((x) =>
+          karte(
+            x.film,
+            x.i,
+            `<p><b class="gelb">${x.tg} ${x.v.uhrzeit} Uhr</b><br>endet ${ende(x.v.uhrzeit, x.film.dauer)} Uhr<br>Saal ${x.v.saal} • ${x.v.format}</p>`
+          )
+        )
+        .join("")
+    : "<p>Heute kommt kein Film mehr.</p>";
+
+  $("vorschauFilme").innerHTML = filme
+    .map((film, i) => {
+      if (!film.vorschau) return "";
+      const beschreibung = (film.vorschauText || "").replace(/\n/g, "<br>");
+      if (film.buchbar) {
+        return karte(
+          film,
+          i,
+          `<p>${beschreibung}</p>
+           <p><b class="buchbar-hinweis">Tickets schon buchbar</b></p>
+           <button class="ticket">Tickets buchen</button>`
+        );
+      }
+      return `<div class="film">
+        <img src="${film.plakat}" alt="${film.titel}">
+        <h3>${film.titel}</h3>
+        <p>${beschreibung}</p>
+        <p><b>Noch nicht buchbar<br>Zeiten stehen noch nicht fest</b></p>
+      </div>`;
+    })
+    .join("");
+}
+
+function filmOeffnen(i) {
+  filmNr = i;
+  const film = filme[i];
+  $("filmTitel").textContent = film.titel;
+  $("filmPlakat").src = film.plakat;
+  $("filmPlakat").alt = film.titel;
+  $("filmInfo").innerHTML =
+    film.dauer +
+    ` Min.<br><br><button class="trailer-btn" onclick="window.open('https://www.youtube.com/results?search_query=${encodeURIComponent(film.titel + " Trailer deutsch")}','_blank')">▶ Trailer angucken</button>`;
+
+  $("zeitenListe").innerHTML = tage
+    .map((tg) => {
+      const zeiten = kommend(film, tg);
+      return (
+        `<h3 class="gelb zeiten-tag">${tg}</h3>` +
+        (zeiten.length
+          ? zeiten
+              .map(
+                (v) =>
+                  `<div class="zeit" onclick="tag='${tg}';buchenOeffnen('${v.uhrzeit}',${v.saal},'${v.format}','${v.technik}')">
+                    <span><b class="gelb">${v.uhrzeit} Uhr</b><br><small>endet ${ende(v.uhrzeit, film.dauer)} Uhr</small></span>
+                    <span>Saal ${v.saal}</span><small>${v.technik}</small>${badge(v.format)}
+                    <button class="ticket">Tickets buchen</button>
+                  </div>`
+              )
+              .join("")
+          : "<p>Keine Vorstellung mehr</p>")
+      );
+    })
+    .join("");
+  zeige("zeiten");
+}
+
+function aufschlaege() {
+  aufschlag = 0;
+  aufschlagListe = [];
+  const add = (betrag, text) => {
+    aufschlag += betrag;
+    aufschlagListe.push(text + " +" + geld(betrag));
+  };
+  if (format === "3D") add(1.5, "3D");
+  if (technik.includes("Dolby Atmos")) add(1, "Dolby Atmos");
+  if (technik.includes("4K")) add(0.5, "4K");
+  if (technik.includes("Preview")) add(1, "Preview");
+  if (filme[filmNr].dauer >= 180) add(1, "Überlänge ab 3 Stunden");
+  else if (filme[filmNr].dauer >= 120) add(0.5, "Überlänge ab 2 Stunden");
+}
+
+function reihenPlan(s) {
+  const plan = saele[s].reihen.map((r, i) => ({
+    name: "Reihe " + (i + 1),
+    sitze: r,
+  }));
+  let nr = saele[s].reihen.length;
+  for (let i = 0; i < saele[s].couchReihen; i++) {
+    plan.push({
+      name: "Reihe " + ++nr,
+      sitze: R("Premiumcouch", saele[s].couch),
+    });
+  }
+  return plan;
+}
+
+function saalHTML(s, buchen) {
+  const plan = reihenPlan(s);
+  const arten = [...new Set(plan.flatMap((r) => r.sitze))];
+  if (!arten.includes("Premiumsessel")) arten.push("Premiumsessel");
+
+  let html = `<h2>${saalTitel[s]}</h2>
+    <div class="tueren"><div class="tuer">🚪 Eingangstür</div></div>
+    <div class="leinwand">LEINWAND</div>`;
+
+  plan.forEach((r) => {
+    html += `<div class="reihe"><span class="treppe">◀ ${r.name}</span>`;
+    r.sitze.forEach((art, i) => {
+      const id = r.name + "-" + (i + 1);
+      const couchCls = art === "Premiumcouch" ? " couch" : "";
+      const belegtCls =
+        buchen && gebucht[vorstellung]?.includes(id) ? " belegt" : "";
+      const gewCls =
+        buchen && gewaehlt.some((x) => x.id === id) ? " gewaehlt" : "";
+      const onclick = buchen
+        ? `onclick="sitzWaehlen(this,'${id}','${art}')"`
+        : "";
+      html += `<button class="sitz ${art}${couchCls}${belegtCls}${gewCls}" ${onclick}><span>${i + 1}</span></button>`;
+    });
+    html += `<span class="treppe">${r.name} ▶</span></div>`;
+  });
+
+  html +=
+    `<div class="legende">` +
+    arten
+      .map((a) => `<span><b style="color:${farben[a]}">■</b> ${namen[a]}</span>`)
+      .join("") +
+    `<span><b style="color:#475569">■</b> Belegt</span></div>`;
+
+  if (!buchen) html += saalProgramm(s);
+  return html;
+}
+
+function saalZeigen(s) {
+  $("saalAnsicht").innerHTML = saalHTML(s, false);
+}
+
+async function buchenOeffnen(z, s, f, t) {
+  zeit = z;
+  saal = s;
+  format = f;
+  technik = t;
+  gewaehlt = [];
+  vorstellung = tag + "|" + zeit + "|Saal" + saal;
+  aufschlaege();
+  await ladeBuchungen();
+
+  const film = filme[filmNr];
+  $("buchTitel").textContent =
+    film.titel + " - " + tag + " " + zeit + " Uhr - Saal " + saal;
+  $("buchPlakat").src = film.plakat;
+  $("buchPlakat").alt = film.titel;
+  $("buchSaal").innerHTML =
+    `<p>endet ${ende(zeit, film.dauer)} Uhr • ${format}${technik ? " • " + technik : ""}</p>` +
+    saalHTML(s, true);
+  updateAuswahl();
+  zeige("buchen");
+}
+
+function sitzWaehlen(el, id, art) {
+  if (gebucht[vorstellung]?.includes(id)) {
+    alert("Dieser Sitz ist schon belegt.");
+    return;
+  }
+  const i = gewaehlt.findIndex((x) => x.id === id);
+  if (i >= 0) {
+    gewaehlt.splice(i, 1);
+    el.classList.remove("gewaehlt");
+  } else {
+    gewaehlt.push({ id, a: art });
+    el.classList.add("gewaehlt");
+  }
+  updateAuswahl();
+}
+
+function sitzPreis(art) {
+  return preise[art] + aufschlag;
+}
+
+function updateAuswahl() {
+  $("auswahl").innerHTML = gewaehlt.length
+    ? gewaehlt
+        .map((x) => x.id + " - " + namen[x.a] + " - " + geld(sitzPreis(x.a)))
+        .join("<br>")
+    : "Noch keine Sitze gewählt";
+  if (aufschlagListe.length) {
+    $("auswahl").innerHTML +=
+      "<br><small>Aufschläge pro Sitz: " + aufschlagListe.join(", ") + "</small>";
+  }
+  $("gesamt").textContent =
+    "Gesamt zu bezahlen: " +
+    geld(gewaehlt.reduce((summe, x) => summe + sitzPreis(x.a), 0));
+}
+
+async function jetztBuchen() {
+  if (!gewaehlt.length) {
+    alert("Wähle erst einen Sitz aus.");
+    return;
+  }
+  await ladeBuchungen();
+  if (gewaehlt.some((x) => gebucht[vorstellung]?.includes(x.id))) {
+    alert("Ein Sitz wurde gerade schon gebucht. Bitte wähle einen anderen.");
+    buchenOeffnen(zeit, saal, format, technik);
+    return;
+  }
+
+  const film = filme[filmNr];
+  gebucht[vorstellung] = gebucht[vorstellung] || [];
+  gewaehlt.forEach((x) => {
+    gebucht[vorstellung].push(x.id);
+    const karte = {
+      film: film.titel,
+      plakat: film.plakat,
+      tag,
+      zeit,
+      ende: ende(zeit, film.dauer),
+      saal,
+      sitz: x.id,
+      art: namen[x.a],
+      format,
+      technik,
+      preis: geld(sitzPreis(x.a)),
+      code: Math.random().toString(36).slice(2, 8).toUpperCase(),
+    };
+    meineKarten.push(karte);
+    fetch(SHEETS_URL, {
+      method: "POST",
+      mode: "no-cors",
+      body: JSON.stringify({
+        film: karte.film,
+        tag,
+        uhrzeit: zeit,
+        saal,
+        sitz: x.id,
+      }),
+    });
+  });
+
+  speichern();
+  alert("Gebucht! Deine Filmkarten sind jetzt bei Filmkarten.");
+  zeige("karten");
+}
+
+function kartenZeigen() {
+  kartenAufraeumen();
+  $("keineKarten").style.display = meineKarten.length ? "none" : "block";
+  $("kartenListe").innerHTML = meineKarten
+    .map(
+      (k) => `<div class="film karte">
+        <img class="plakat" src="${k.plakat}" alt="${k.film}">
+        <h3>${k.film}</h3>
+        <p>${k.tag} • ${k.zeit} bis ${k.ende} Uhr<br>Saal ${k.saal}<br>${k.sitz}<br>${k.art}<br>${k.format}${k.technik ? " • " + k.technik : ""}<br><b>${k.preis}</b></p>
+        <img class="qr" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(k.code + " " + k.film + " " + k.tag + " " + k.zeit + " Saal" + k.saal + " " + k.sitz)}" alt="QR-Code ${k.code}">
+        <p><b>${k.code}</b></p>
+      </div>`
+    )
+    .join("");
+}
+
+function init() {
+  try {
+    const el = $("filmdaten");
+    if (!el) throw new Error("Element #filmdaten fehlt im HTML.");
+    const data = JSON.parse(el.textContent);
+    tage = data.tage.map((t) => t.label);
+    daten = Object.fromEntries(data.tage.map((t) => [t.label, t.datum]));
+    filme = data.filme;
+    tag = tage[0] || "";
+  } catch (err) {
+    $("startFilme").innerHTML =
+      "<p>Filmdaten konnten nicht geladen werden. Bitte JSON im #filmdaten-Block prüfen.</p>";
+    console.error("Fehler beim Lesen der Filmdaten:", err);
+    return;
+  }
+
+  kartenAufraeumen();
+  filmKarten();
+  saalZeigen(1);
+  kartenZeigen();
+  ladeBuchungen();
+  aktuellZeigen();
+  morgenZeigen();
+
+  setInterval(async () => {
+    kartenAufraeumen();
+    await ladeBuchungen();
+    filmKarten();
+    kartenZeigen();
+    aktuellZeigen();
+    morgenZeigen();
+    if ($("buchen").classList.contains("aktiv")) {
+      const film = filme[filmNr];
+      $("buchSaal").innerHTML =
+        `<p>endet ${ende(zeit, film.dauer)} Uhr • ${format}${technik ? " • " + technik : ""}</p>` +
+        saalHTML(saal, true);
+    }
+  }, 15000);
+}
+
+init();
