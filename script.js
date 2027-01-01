@@ -103,7 +103,7 @@ let aufschlagListe = [];
 let gewaehlt = [];
 
 let gebucht = {};
-let alleKarten = [];
+let meineKarten = [];
 let besucher = (localStorage.getItem("cinestarBesucher") || "").trim();
 
 const $ = (id) => document.getElementById(id);
@@ -123,6 +123,12 @@ function escapeHTML(str) {
     .replace(/"/g, "&quot;");
 }
 
+function sheetsUrlMitBesucher(name = besucher) {
+  const url = new URL(SHEETS_URL);
+  if (name) url.searchParams.set("besucher", name);
+  return url.toString();
+}
+
 function besucherFragen(erzwingen = false) {
   if (besucher && !erzwingen) return besucher;
   const eingabe = prompt(
@@ -140,8 +146,9 @@ function besucherFragen(erzwingen = false) {
   return besucher;
 }
 
-function besucherAendern() {
+async function besucherAendern() {
   if (besucherFragen(true)) {
+    await ladeBuchungen();
     kartenZeigen();
   }
 }
@@ -276,19 +283,21 @@ function karteAusBuchung(b) {
 
 async function ladeBuchungen() {
   try {
-    const liste = await (await fetch(SHEETS_URL)).json();
+    const antwort = await (await fetch(sheetsUrlMitBesucher())).json();
+    const belegtListe = Array.isArray(antwort) ? antwort : antwort.belegt || [];
+    const meineListe = Array.isArray(antwort) ? [] : antwort.meine || [];
+
     const neuGebucht = {};
-    const neuKarten = [];
-    liste.forEach((b) => {
+    belegtListe.forEach((b) => {
       const tg = tagNormal(b.tag);
       const z = zeitNormal(b.uhrzeit);
       const k = tg + "|" + z + "|Saal" + b.saal;
       neuGebucht[k] = neuGebucht[k] || [];
       if (!neuGebucht[k].includes(b.sitz)) neuGebucht[k].push(b.sitz);
-      neuKarten.push(karteAusBuchung(b));
     });
+
     gebucht = neuGebucht;
-    alleKarten = neuKarten;
+    meineKarten = meineListe.map(karteAusBuchung);
     kartenAufraeumen();
   } catch (e) {
     console.error("Buchungen konnten nicht aus dem Sheet geladen werden:", e);
@@ -296,7 +305,7 @@ async function ladeBuchungen() {
 }
 
 function kartenAufraeumen() {
-  alleKarten = alleKarten.filter(
+  meineKarten = meineKarten.filter(
     (k) =>
       daten[k.tag] &&
       new Date(daten[k.tag] + "T" + (k.ende || "23:59") + ":00") > new Date()
@@ -653,7 +662,7 @@ async function jetztBuchen() {
   const film = filme[filmNr];
   const anfragen = gewaehlt.map((x) => {
     const code = Math.random().toString(36).slice(2, 8).toUpperCase();
-    return fetch(SHEETS_URL, {
+    return fetch(sheetsUrlMitBesucher(name), {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({
@@ -694,20 +703,16 @@ function kartenZeigen() {
       : `<button onclick="besucherAendern()">Namen eingeben</button>`
   );
 
-  const meineKarten = besucher
-    ? alleKarten.filter(
-        (k) => k.besucher.toLowerCase() === besucher.toLowerCase()
-      )
-    : [];
+  const sichtbareKarten = besucher ? meineKarten : [];
 
-  $("keineKarten").style.display = meineKarten.length ? "none" : "block";
+  $("keineKarten").style.display = sichtbareKarten.length ? "none" : "block";
   $("keineKarten").textContent = besucher
     ? `Keine Filmkarten für ${besucher} gefunden. Buche erst einen Film.`
     : "Du hast noch keine Filmkarte. Buche erst einen Film oder gib deinen Namen ein.";
 
   setHTML(
     "kartenListe",
-    meineKarten
+    sichtbareKarten
       .map(
         (k) => `<div class="film karte">
           <img class="plakat" src="${k.plakat}" alt="${escapeHTML(k.film)}">
@@ -737,6 +742,7 @@ function init() {
     return;
   }
 
+  besucherFragen();
   filmKarten();
   saalZeigen(1);
   kartenZeigen();
