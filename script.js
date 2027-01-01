@@ -694,6 +694,45 @@ async function jetztBuchen() {
   zeige("karten");
 }
 
+async function stornieren(index) {
+  const k = meineKarten[index];
+  if (!k) return;
+  if (
+    !confirm(
+      `Möchtest du das Ticket für „${k.film}“ (${k.tag} ${k.zeit} Uhr, Saal ${k.saal}, ${k.sitz}) wirklich stornieren?`
+    )
+  ) {
+    return;
+  }
+
+  try {
+    const res = await fetch(sheetsUrlMitBesucher(besucher), {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "stornieren",
+        code: k.code,
+        sitz: k.sitz,
+        besucher,
+      }),
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const antwort = await res.json();
+    if (!antwort.ok) {
+      alert(antwort.fehler || "Stornierung fehlgeschlagen.");
+      return;
+    }
+  } catch (err) {
+    console.error("Fehler beim Stornieren:", err);
+    alert("Fehler beim Stornieren der Buchung im Google Sheet.");
+    return;
+  }
+
+  await ladeBuchungen();
+  kartenZeigen();
+  alert("Ticket wurde storniert.");
+}
+
 function kartenZeigen() {
   kartenAufraeumen();
   setHTML(
@@ -714,12 +753,13 @@ function kartenZeigen() {
     "kartenListe",
     sichtbareKarten
       .map(
-        (k) => `<div class="film karte">
+        (k, i) => `<div class="film karte">
           <img class="plakat" src="${k.plakat}" alt="${escapeHTML(k.film)}">
           <h3>${escapeHTML(k.film)}</h3>
           <p>${k.tag} • ${k.zeit} bis ${k.ende} Uhr<br>Saal ${k.saal}<br>${escapeHTML(k.sitz)}<br>${escapeHTML(k.art)}<br>${k.format}${k.technik ? " • " + escapeHTML(k.technik) : ""}<br>Besucher: <b>${escapeHTML(k.besucher)}</b><br><b>${k.preis}</b></p>
           <img class="qr" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(k.code + " " + k.besucher + " " + k.film + " " + k.tag + " " + k.zeit + " Saal" + k.saal + " " + k.sitz)}" alt="QR-Code ${k.code}">
           <p><b>${escapeHTML(k.code)}</b></p>
+          <button class="ticket" onclick="stornieren(${i})">Stornieren</button>
         </div>`
       )
       .join("")
