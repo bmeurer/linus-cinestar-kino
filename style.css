@@ -308,6 +308,60 @@ td {
   }
 }
 
+.dialog-overlay {
+  z-index: 1100;
+}
+
+.dialog-box {
+  width: min(92vw, 400px);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.dialog-box h3 {
+  margin: 0 0 10px;
+}
+
+.dialog-box p {
+  margin: 0 0 16px;
+  font-weight: normal;
+  line-height: 1.45;
+}
+
+.dialog-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 14px;
+  margin-bottom: 10px;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  background: #071022;
+  color: #fff;
+  font-size: 16px;
+}
+
+.dialog-input:focus {
+  outline: 2px solid #2563eb;
+  border-color: transparent;
+}
+
+.dialog-fehler {
+  color: #f87171;
+  font-size: 14px;
+  margin: -2px 0 12px !important;
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dialog-btn-sekundaer {
+  background: #334155;
+}
+
 .versteckt {
   display: none;
 }

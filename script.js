@@ -129,18 +129,150 @@ function sheetsUrlMitBesucher(name = besucher) {
   return url.toString();
 }
 
-function besucherFragen(erzwingen = false) {
+function dialogOeffnen({
+  titel = "Hinweis",
+  text = "",
+  okText = "OK",
+  abbrechenText = null,
+  mitEingabe = false,
+  eingabeWert = "",
+  platzhalter = "",
+  validieren = null,
+  rot = false,
+}) {
+  return new Promise((resolve) => {
+    const overlay = $("dialogOverlay");
+    const titelEl = $("dialogTitel");
+    const textEl = $("dialogText");
+    const inputEl = $("dialogEingabe");
+    const fehlerEl = $("dialogFehler");
+    const okBtn = $("dialogOk");
+    const abbrechenBtn = $("dialogAbbrechen");
+
+    titelEl.textContent = titel;
+    textEl.textContent = text;
+    fehlerEl.textContent = "";
+    fehlerEl.classList.add("versteckt");
+
+    okBtn.textContent = okText;
+    okBtn.classList.toggle("ticket", rot);
+
+    if (abbrechenText) {
+      abbrechenBtn.textContent = abbrechenText;
+      abbrechenBtn.classList.remove("versteckt");
+    } else {
+      abbrechenBtn.classList.add("versteckt");
+    }
+
+    if (mitEingabe) {
+      inputEl.value = eingabeWert;
+      inputEl.placeholder = platzhalter;
+      inputEl.classList.remove("versteckt");
+    } else {
+      inputEl.classList.add("versteckt");
+    }
+
+    overlay.classList.remove("versteckt");
+    if (mitEingabe) {
+      inputEl.focus();
+      inputEl.select();
+    } else {
+      okBtn.focus();
+    }
+
+    const aufraeumen = (ergebnis) => {
+      overlay.classList.add("versteckt");
+      okBtn.removeEventListener("click", onOk);
+      abbrechenBtn.removeEventListener("click", onAbbrechen);
+      overlay.removeEventListener("keydown", onKeydown);
+      resolve(ergebnis);
+    };
+
+    const onOk = () => {
+      if (mitEingabe) {
+        const wert = inputEl.value.trim();
+        if (validieren) {
+          const fehler = validieren(wert);
+          if (fehler) {
+            fehlerEl.textContent = fehler;
+            fehlerEl.classList.remove("versteckt");
+            inputEl.focus();
+            return;
+          }
+        }
+        aufraeumen(wert);
+        return;
+      }
+      aufraeumen(true);
+    };
+
+    const onAbbrechen = () => aufraeumen(mitEingabe ? null : false);
+
+    const onKeydown = (e) => {
+      if (e.key === "Escape" && abbrechenText) {
+        e.preventDefault();
+        onAbbrechen();
+      } else if (e.key === "Escape" && !abbrechenText) {
+        e.preventDefault();
+        onOk();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        onOk();
+      }
+    };
+
+    okBtn.addEventListener("click", onOk);
+    abbrechenBtn.addEventListener("click", onAbbrechen);
+    overlay.addEventListener("keydown", onKeydown);
+  });
+}
+
+function dialogHinweis(text, titel = "Hinweis") {
+  return dialogOeffnen({ titel, text, okText: "OK" });
+}
+
+function dialogBestaetigen(
+  text,
+  titel = "Bitte bestätigen",
+  okText = "Bestätigen",
+  rot = false
+) {
+  return dialogOeffnen({
+    titel,
+    text,
+    okText,
+    abbrechenText: "Abbrechen",
+    rot,
+  });
+}
+
+function dialogEingabe(
+  text,
+  titel = "Willkommen im CineStar",
+  standardwert = "",
+  platzhalter = "z. B. Hannah oder Linus"
+) {
+  return dialogOeffnen({
+    titel,
+    text,
+    okText: "Speichern",
+    abbrechenText: standardwert ? "Abbrechen" : null,
+    mitEingabe: true,
+    eingabeWert: standardwert,
+    platzhalter,
+    validieren: (wert) => (wert ? null : "Bitte gib einen Namen ein."),
+  });
+}
+
+async function besucherFragen(erzwingen = false) {
   if (besucher && !erzwingen) return besucher;
-  const eingabe = prompt(
-    "Wie heißt du? (z. B. Hannah oder Linus)",
-    besucher || ""
+  const name = await dialogEingabe(
+    "Wie heißt du?",
+    erzwingen ? "Name ändern" : "Willkommen im CineStar",
+    besucher || "",
+    "z. B. Hannah oder Linus"
   );
-  if (eingabe === null) return "";
-  const name = eingabe.trim();
-  if (!name) {
-    alert("Bitte gib einen Namen ein.");
-    return "";
-  }
+  if (!name) return "";
   besucher = name;
   localStorage.setItem("cinestarBesucher", besucher);
   return besucher;
@@ -163,7 +295,7 @@ async function mitLadeOverlay(text, fn) {
 }
 
 async function besucherAendern() {
-  if (besucherFragen(true)) {
+  if (await besucherFragen(true)) {
     await mitLadeOverlay("Filmkarten werden geladen…", async () => {
       await ladeBuchungen();
       kartenZeigen();
@@ -634,7 +766,7 @@ async function buchenOeffnen(z, s, f, t) {
 
 function sitzWaehlen(el, id, art) {
   if (gebucht[vorstellung]?.includes(id)) {
-    alert("Dieser Sitz ist schon belegt.");
+    dialogHinweis("Dieser Sitz ist schon belegt.", "Sitz belegt");
     return;
   }
   const i = gewaehlt.findIndex((x) => x.id === id);
@@ -669,10 +801,10 @@ function updateAuswahl() {
 
 async function jetztBuchen() {
   if (!gewaehlt.length) {
-    alert("Wähle erst einen Sitz aus.");
+    await dialogHinweis("Wähle erst mindestens einen Sitz aus.", "Keine Sitze gewählt");
     return;
   }
-  const name = besucherFragen();
+  const name = await besucherFragen();
   if (!name) return;
 
   const gebuchtStatus = await mitLadeOverlay(
@@ -718,29 +850,38 @@ async function jetztBuchen() {
   );
 
   if (gebuchtStatus === "belegt") {
-    alert("Ein Sitz wurde gerade schon gebucht. Bitte wähle einen anderen.");
+    await dialogHinweis(
+      "Ein Sitz wurde gerade schon gebucht. Bitte wähle einen anderen.",
+      "Sitz bereits vergeben"
+    );
     buchenOeffnen(zeit, saal, format, technik);
     return;
   }
   if (gebuchtStatus === "fehler") {
-    alert("Fehler beim Speichern der Buchung im Google Sheet.");
+    await dialogHinweis(
+      "Fehler beim Speichern der Buchung im Google Sheet.",
+      "Buchung fehlgeschlagen"
+    );
     return;
   }
 
-  alert("Gebucht! Deine Filmkarten sind jetzt bei Filmkarten.");
+  await dialogHinweis(
+    "Deine Filmkarten sind jetzt unter „Filmkarten“ zu finden.",
+    "Gebucht!"
+  );
   zeige("karten", false);
 }
 
 async function stornieren(index) {
   const k = meineKarten[index];
   if (!k) return;
-  if (
-    !confirm(
-      `Möchtest du das Ticket für „${k.film}“ (${k.tag} ${k.zeit} Uhr, Saal ${k.saal}, ${k.sitz}) wirklich stornieren?`
-    )
-  ) {
-    return;
-  }
+  const bestaetigt = await dialogBestaetigen(
+    `Möchtest du das Ticket für „${k.film}“ (${k.tag} ${k.zeit} Uhr, Saal ${k.saal}, ${k.sitz}) wirklich stornieren?`,
+    "Ticket stornieren",
+    "Ja, stornieren",
+    true
+  );
+  if (!bestaetigt) return;
 
   const ergebnis = await mitLadeOverlay("Ticket wird storniert…", async () => {
     try {
@@ -770,10 +911,10 @@ async function stornieren(index) {
   });
 
   if (!ergebnis.ok) {
-    alert(ergebnis.fehler);
+    await dialogHinweis(ergebnis.fehler, "Stornierung fehlgeschlagen");
     return;
   }
-  alert("Ticket wurde storniert.");
+  await dialogHinweis("Dein Ticket wurde storniert.", "Storniert");
 }
 
 function kartenZeigen() {
@@ -809,7 +950,7 @@ function kartenZeigen() {
   );
 }
 
-function init() {
+async function init() {
   try {
     const el = $("filmdaten");
     if (!el) throw new Error("Element #filmdaten fehlt im HTML.");
@@ -825,12 +966,12 @@ function init() {
     return;
   }
 
-  besucherFragen();
   filmKarten();
   saalZeigen(1);
   kartenZeigen();
   aktuellZeigen();
   morgenZeigen();
+  await besucherFragen();
   mitLadeOverlay("Buchungen werden geladen…", async () => {
     await ladeBuchungen();
     kartenZeigen();

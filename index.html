@@ -119,6 +119,19 @@
     </div>
   </div>
 
+  <div id="dialogOverlay" class="lade-overlay dialog-overlay versteckt" role="dialog" aria-modal="true" aria-labelledby="dialogTitel">
+    <div class="lade-box dialog-box">
+      <h3 id="dialogTitel"></h3>
+      <p id="dialogText"></p>
+      <input id="dialogEingabe" class="dialog-input versteckt" type="text" autocomplete="name">
+      <p id="dialogFehler" class="dialog-fehler versteckt"></p>
+      <div class="dialog-buttons">
+        <button id="dialogAbbrechen" class="dialog-btn-sekundaer versteckt" type="button">Abbrechen</button>
+        <button id="dialogOk" type="button">OK</button>
+      </div>
+    </div>
+  </div>
+
   <script id="filmdaten" type="application/json">
 {
   "tage": [
