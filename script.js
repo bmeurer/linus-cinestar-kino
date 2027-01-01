@@ -102,8 +102,8 @@ let aufschlag = 0;
 let aufschlagListe = [];
 let gewaehlt = [];
 
-let gebucht = JSON.parse(localStorage.getItem("cinestarGebucht3") || "{}");
-let meineKarten = JSON.parse(localStorage.getItem("cinestarKarten") || "[]");
+let gebucht = {};
+let meineKarten = [];
 
 const $ = (id) => document.getElementById(id);
 const letztesHTML = new Map();
@@ -114,15 +114,13 @@ function setHTML(id, html) {
   $(id).innerHTML = html;
 }
 
-function speichern() {
-  localStorage.setItem("cinestarGebucht3", JSON.stringify(gebucht));
-  localStorage.setItem("cinestarKarten", JSON.stringify(meineKarten));
-}
-
 function zeige(id) {
   document.querySelectorAll(".seite").forEach((s) => s.classList.remove("aktiv"));
   $(id).classList.add("aktiv");
-  if (id === "karten") kartenZeigen();
+  if (id === "karten") {
+    kartenZeigen();
+    ladeBuchungen().then(kartenZeigen);
+  }
   if (id === "programm") {
     aktuellZeigen();
     morgenZeigen();
@@ -166,17 +164,73 @@ function zeitNormal(z) {
   );
 }
 
+function berechneAufschlag(dauer, fmt, tech) {
+  let summe = 0;
+  if (fmt === "3D") summe += 1.5;
+  if (tech.includes("Dolby Atmos")) summe += 1;
+  if (tech.includes("4K")) summe += 0.5;
+  if (tech.includes("Preview")) summe += 1;
+  if (dauer >= 180) summe += 1;
+  else if (dauer >= 120) summe += 0.5;
+  return summe;
+}
+
+function sitzArt(saalNr, sitzId) {
+  const m = String(sitzId).match(/^Reihe\s+(\d+)-(\d+)$/);
+  if (!m || !saele[saalNr]) return null;
+  const plan = reihenPlan(saalNr);
+  const reihe = plan[Number(m[1]) - 1];
+  return reihe?.sitze[Number(m[2]) - 1] || null;
+}
+
+function karteAusBuchung(b) {
+  const z = zeitNormal(b.uhrzeit);
+  const s = Number(b.saal);
+  const film = filme.find((f) => f.titel === b.film);
+  const vorst = film?.vorstellungen.find(
+    (v) => v.tag === b.tag && v.uhrzeit === z && v.saal === s
+  );
+  const fmt = vorst?.format || "";
+  const tech = vorst?.technik || "";
+  const artKey = sitzArt(s, b.sitz);
+  const preisZahl =
+    artKey != null
+      ? preise[artKey] + berechneAufschlag(film?.dauer || 0, fmt, tech)
+      : null;
+
+  return {
+    film: b.film,
+    plakat: film?.plakat || "",
+    tag: b.tag,
+    zeit: z,
+    ende: film?.dauer ? ende(z, film.dauer) : "23:59",
+    saal: s,
+    sitz: b.sitz,
+    art: artKey ? namen[artKey] : "",
+    format: fmt,
+    technik: tech,
+    preis: preisZahl != null ? geld(preisZahl) : "",
+    code: b.code || "",
+  };
+}
+
 async function ladeBuchungen() {
   try {
     const liste = await (await fetch(SHEETS_URL)).json();
+    const neuGebucht = {};
+    const neuKarten = [];
     liste.forEach((b) => {
-      const k = b.tag + "|" + zeitNormal(b.uhrzeit) + "|Saal" + b.saal;
-      gebucht[k] = gebucht[k] || [];
-      if (!gebucht[k].includes(b.sitz)) gebucht[k].push(b.sitz);
+      const z = zeitNormal(b.uhrzeit);
+      const k = b.tag + "|" + z + "|Saal" + b.saal;
+      neuGebucht[k] = neuGebucht[k] || [];
+      if (!neuGebucht[k].includes(b.sitz)) neuGebucht[k].push(b.sitz);
+      neuKarten.push(karteAusBuchung(b));
     });
-    speichern();
+    gebucht = neuGebucht;
+    meineKarten = neuKarten;
+    kartenAufraeumen();
   } catch (e) {
-    // Offline oder Google Sheets gerade nicht erreichbar
+    console.error("Buchungen konnten nicht aus dem Sheet geladen werden:", e);
   }
 }
 
@@ -186,7 +240,6 @@ function kartenAufraeumen() {
       daten[k.tag] &&
       new Date(daten[k.tag] + "T" + (k.ende || "23:59") + ":00") > new Date()
   );
-  speichern();
 }
 
 function heuteTag() {
@@ -534,51 +587,35 @@ async function jetztBuchen() {
   }
 
   const film = filme[filmNr];
-  gebucht[vorstellung] = gebucht[vorstellung] || [];
-  const anfragen = [];
-
-  gewaehlt.forEach((x) => {
-    gebucht[vorstellung].push(x.id);
-    const karte = {
-      film: film.titel,
-      plakat: film.plakat,
-      tag,
-      zeit,
-      ende: ende(zeit, film.dauer),
-      saal,
-      sitz: x.id,
-      art: namen[x.a],
-      format,
-      technik,
-      preis: geld(sitzPreis(x.a)),
-      code: Math.random().toString(36).slice(2, 8).toUpperCase(),
-    };
-    meineKarten.push(karte);
-    anfragen.push(
-      fetch(SHEETS_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          film: karte.film,
-          tag,
-          uhrzeit: zeit,
-          saal,
-          sitze: [x.id],
-          code: karte.code,
-        }),
-      })
-        .then((res) => {
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          return res.json();
-        })
-        .catch((err) => {
-          console.error("Buchung konnte nicht im Sheet gespeichert werden:", err);
-        })
-    );
+  const anfragen = gewaehlt.map((x) => {
+    const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+    return fetch(SHEETS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        film: film.titel,
+        tag,
+        uhrzeit: zeit,
+        saal,
+        sitze: [x.id],
+        code,
+      }),
+    }).then((res) => {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    });
   });
 
-  speichern();
-  await Promise.all(anfragen);
+  try {
+    await Promise.all(anfragen);
+  } catch (err) {
+    console.error("Buchung konnte nicht im Sheet gespeichert werden:", err);
+    alert("Fehler beim Speichern der Buchung im Google Sheet.");
+    return;
+  }
+
+  gewaehlt = [];
+  await ladeBuchungen();
   alert("Gebucht! Deine Filmkarten sind jetzt bei Filmkarten.");
   zeige("karten");
 }
@@ -618,16 +655,14 @@ function init() {
     return;
   }
 
-  kartenAufraeumen();
   filmKarten();
   saalZeigen(1);
   kartenZeigen();
-  ladeBuchungen();
   aktuellZeigen();
   morgenZeigen();
+  ladeBuchungen().then(kartenZeigen);
 
   setInterval(async () => {
-    kartenAufraeumen();
     await ladeBuchungen();
     filmKarten();
     kartenZeigen();
