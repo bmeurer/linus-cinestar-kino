@@ -106,6 +106,13 @@ let gebucht = JSON.parse(localStorage.getItem("cinestarGebucht3") || "{}");
 let meineKarten = JSON.parse(localStorage.getItem("cinestarKarten") || "[]");
 
 const $ = (id) => document.getElementById(id);
+const letztesHTML = new Map();
+
+function setHTML(id, html) {
+  if (letztesHTML.get(id) === html) return;
+  letztesHTML.set(id, html);
+  $(id).innerHTML = html;
+}
 
 function speichern() {
   localStorage.setItem("cinestarGebucht3", JSON.stringify(gebucht));
@@ -234,17 +241,14 @@ function programmListe(tg, titel) {
 }
 
 function aktuellZeigen() {
-  $("aktuellesProgramm").innerHTML = programmListe(
-    heuteTag(),
-    "Aktuelles Programm heute"
+  setHTML(
+    "aktuellesProgramm",
+    programmListe(heuteTag(), "Aktuelles Programm heute")
   );
 }
 
 function morgenZeigen() {
-  $("morgigesProgramm").innerHTML = programmListe(
-    morgenTag(),
-    "Morgiges Programm"
-  );
+  setHTML("morgigesProgramm", programmListe(morgenTag(), "Morgiges Programm"));
 }
 
 function saalProgramm(s) {
@@ -287,9 +291,10 @@ function filmKarten() {
       <p>${film.dauer} Min.</p>${extra}
     </div>`;
 
-  $("filme").innerHTML = filme
-    .map((film, i) => (film.vorschau ? "" : karte(film, i)))
-    .join("");
+  setHTML(
+    "filme",
+    filme.map((film, i) => (film.vorschau ? "" : karte(film, i))).join("")
+  );
 
   const naechste = [];
   tage.forEach((tg) =>
@@ -312,39 +317,45 @@ function filmKarten() {
     .filter((x) => (gesehen.includes(x.i) ? false : (gesehen.push(x.i), true)))
     .slice(0, 3);
 
-  $("startFilme").innerHTML = top3.length
-    ? top3
-        .map((x) =>
-          karte(
-            x.film,
-            x.i,
-            `<p><b class="gelb">${x.tg} ${x.v.uhrzeit} Uhr</b><br>endet ${ende(x.v.uhrzeit, x.film.dauer)} Uhr<br>Saal ${x.v.saal} • ${x.v.format}</p>`
+  setHTML(
+    "startFilme",
+    top3.length
+      ? top3
+          .map((x) =>
+            karte(
+              x.film,
+              x.i,
+              `<p><b class="gelb">${x.tg} ${x.v.uhrzeit} Uhr</b><br>endet ${ende(x.v.uhrzeit, x.film.dauer)} Uhr<br>Saal ${x.v.saal} • ${x.v.format}</p>`
+            )
           )
-        )
-        .join("")
-    : "<p>Heute kommt kein Film mehr.</p>";
+          .join("")
+      : "<p>Heute kommt kein Film mehr.</p>"
+  );
 
-  $("vorschauFilme").innerHTML = filme
-    .map((film, i) => {
-      if (!film.vorschau) return "";
-      const beschreibung = (film.vorschauText || "").replace(/\n/g, "<br>");
-      if (film.buchbar) {
-        return karte(
-          film,
-          i,
-          `<p>${beschreibung}</p>
-           <p><b class="buchbar-hinweis">Tickets schon buchbar</b></p>
-           <button class="ticket">Tickets buchen</button>`
-        );
-      }
-      return `<div class="film">
-        <img src="${film.plakat}" alt="${film.titel}">
-        <h3>${film.titel}</h3>
-        <p>${beschreibung}</p>
-        <p><b>Noch nicht buchbar<br>Zeiten stehen noch nicht fest</b></p>
-      </div>`;
-    })
-    .join("");
+  setHTML(
+    "vorschauFilme",
+    filme
+      .map((film, i) => {
+        if (!film.vorschau) return "";
+        const beschreibung = (film.vorschauText || "").replace(/\n/g, "<br>");
+        if (film.buchbar) {
+          return karte(
+            film,
+            i,
+            `<p>${beschreibung}</p>
+             <p><b class="buchbar-hinweis">Tickets schon buchbar</b></p>
+             <button class="ticket">Tickets buchen</button>`
+          );
+        }
+        return `<div class="film">
+          <img src="${film.plakat}" alt="${film.titel}">
+          <h3>${film.titel}</h3>
+          <p>${beschreibung}</p>
+          <p><b>Noch nicht buchbar<br>Zeiten stehen noch nicht fest</b></p>
+        </div>`;
+      })
+      .join("")
+  );
 }
 
 function filmOeffnen(i) {
@@ -466,9 +477,11 @@ async function buchenOeffnen(z, s, f, t) {
     film.titel + " - " + tag + " " + zeit + " Uhr - Saal " + saal;
   $("buchPlakat").src = film.plakat;
   $("buchPlakat").alt = film.titel;
-  $("buchSaal").innerHTML =
+  setHTML(
+    "buchSaal",
     `<p>endet ${ende(zeit, film.dauer)} Uhr • ${format}${technik ? " • " + technik : ""}</p>` +
-    saalHTML(s, true);
+      saalHTML(s, true)
+  );
   updateAuswahl();
   zeige("buchen");
 }
@@ -522,6 +535,8 @@ async function jetztBuchen() {
 
   const film = filme[filmNr];
   gebucht[vorstellung] = gebucht[vorstellung] || [];
+  const anfragen = [];
+
   gewaehlt.forEach((x) => {
     gebucht[vorstellung].push(x.id);
     const karte = {
@@ -539,20 +554,31 @@ async function jetztBuchen() {
       code: Math.random().toString(36).slice(2, 8).toUpperCase(),
     };
     meineKarten.push(karte);
-    fetch(SHEETS_URL, {
-      method: "POST",
-      mode: "no-cors",
-      body: JSON.stringify({
-        film: karte.film,
-        tag,
-        uhrzeit: zeit,
-        saal,
-        sitz: x.id,
-      }),
-    });
+    anfragen.push(
+      fetch(SHEETS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          film: karte.film,
+          tag,
+          uhrzeit: zeit,
+          saal,
+          sitze: [x.id],
+          code: karte.code,
+        }),
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .catch((err) => {
+          console.error("Buchung konnte nicht im Sheet gespeichert werden:", err);
+        })
+    );
   });
 
   speichern();
+  await Promise.all(anfragen);
   alert("Gebucht! Deine Filmkarten sind jetzt bei Filmkarten.");
   zeige("karten");
 }
@@ -560,17 +586,20 @@ async function jetztBuchen() {
 function kartenZeigen() {
   kartenAufraeumen();
   $("keineKarten").style.display = meineKarten.length ? "none" : "block";
-  $("kartenListe").innerHTML = meineKarten
-    .map(
-      (k) => `<div class="film karte">
-        <img class="plakat" src="${k.plakat}" alt="${k.film}">
-        <h3>${k.film}</h3>
-        <p>${k.tag} • ${k.zeit} bis ${k.ende} Uhr<br>Saal ${k.saal}<br>${k.sitz}<br>${k.art}<br>${k.format}${k.technik ? " • " + k.technik : ""}<br><b>${k.preis}</b></p>
-        <img class="qr" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(k.code + " " + k.film + " " + k.tag + " " + k.zeit + " Saal" + k.saal + " " + k.sitz)}" alt="QR-Code ${k.code}">
-        <p><b>${k.code}</b></p>
-      </div>`
-    )
-    .join("");
+  setHTML(
+    "kartenListe",
+    meineKarten
+      .map(
+        (k) => `<div class="film karte">
+          <img class="plakat" src="${k.plakat}" alt="${k.film}">
+          <h3>${k.film}</h3>
+          <p>${k.tag} • ${k.zeit} bis ${k.ende} Uhr<br>Saal ${k.saal}<br>${k.sitz}<br>${k.art}<br>${k.format}${k.technik ? " • " + k.technik : ""}<br><b>${k.preis}</b></p>
+          <img class="qr" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(k.code + " " + k.film + " " + k.tag + " " + k.zeit + " Saal" + k.saal + " " + k.sitz)}" alt="QR-Code ${k.code}">
+          <p><b>${k.code}</b></p>
+        </div>`
+      )
+      .join("")
+  );
 }
 
 function init() {
@@ -606,9 +635,11 @@ function init() {
     morgenZeigen();
     if ($("buchen").classList.contains("aktiv")) {
       const film = filme[filmNr];
-      $("buchSaal").innerHTML =
+      setHTML(
+        "buchSaal",
         `<p>endet ${ende(zeit, film.dauer)} Uhr • ${format}${technik ? " • " + technik : ""}</p>` +
-        saalHTML(saal, true);
+          saalHTML(saal, true)
+      );
     }
   }, 15000);
 }
