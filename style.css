@@ -30,6 +30,19 @@ nav button {
   background: #7f1d1d;
 }
 
+.nav-badge {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #facc15;
+  color: #071022;
+  font-size: 12px;
+  line-height: 1.2;
+  vertical-align: middle;
+}
+
 .ticket {
   background: #dc2626 !important;
 }

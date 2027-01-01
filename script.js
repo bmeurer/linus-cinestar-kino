@@ -303,17 +303,11 @@ async function besucherAendern() {
   }
 }
 
-function zeige(id, mitLaden = true) {
+function zeige(id) {
   document.querySelectorAll(".seite").forEach((s) => s.classList.remove("aktiv"));
   $(id).classList.add("aktiv");
   if (id === "karten") {
     kartenZeigen();
-    if (mitLaden) {
-      mitLadeOverlay("Filmkarten werden geladen…", async () => {
-        await ladeBuchungen();
-        kartenZeigen();
-      });
-    }
   }
   if (id === "programm") {
     aktuellZeigen();
@@ -869,7 +863,7 @@ async function jetztBuchen() {
     "Deine Filmkarten sind jetzt unter „Filmkarten“ zu finden.",
     "Gebucht!"
   );
-  zeige("karten", false);
+  zeige("karten");
 }
 
 async function stornieren(index) {
@@ -927,6 +921,12 @@ function kartenZeigen() {
   );
 
   const sichtbareKarten = besucher ? meineKarten : [];
+
+  const badgeEl = $("kartenBadge");
+  if (badgeEl) {
+    badgeEl.textContent = String(sichtbareKarten.length);
+    badgeEl.classList.toggle("versteckt", sichtbareKarten.length === 0);
+  }
 
   $("keineKarten").style.display = sichtbareKarten.length ? "none" : "block";
   $("keineKarten").textContent = besucher
