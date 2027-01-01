@@ -153,9 +153,35 @@ function kommend(film, tg) {
   );
 }
 
+function tagNormal(t) {
+  const str = String(t || "").trim();
+  if (daten[str]) return str;
+  if (str.includes("T")) {
+    const d = new Date(str);
+    if (!Number.isNaN(d.getTime())) {
+      return new Intl.DateTimeFormat("de-DE", {
+        timeZone: "Europe/Berlin",
+        day: "2-digit",
+        month: "2-digit",
+      }).format(d);
+    }
+  }
+  return str;
+}
+
 function zeitNormal(z) {
-  let str = String(z);
-  if (str.includes("T")) str = str.split("T")[1].slice(0, 5);
+  const str = String(z || "").trim();
+  if (str.includes("T")) {
+    const d = new Date(str);
+    if (!Number.isNaN(d.getTime())) {
+      return new Intl.DateTimeFormat("de-DE", {
+        timeZone: "Europe/Berlin",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(d);
+    }
+  }
   const teile = str.split(":");
   return (
     String(teile[0]).padStart(2, "0") +
@@ -184,11 +210,12 @@ function sitzArt(saalNr, sitzId) {
 }
 
 function karteAusBuchung(b) {
+  const tg = tagNormal(b.tag);
   const z = zeitNormal(b.uhrzeit);
   const s = Number(b.saal);
   const film = filme.find((f) => f.titel === b.film);
   const vorst = film?.vorstellungen.find(
-    (v) => v.tag === b.tag && v.uhrzeit === z && v.saal === s
+    (v) => v.tag === tg && v.uhrzeit === z && v.saal === s
   );
   const fmt = vorst?.format || "";
   const tech = vorst?.technik || "";
@@ -201,7 +228,7 @@ function karteAusBuchung(b) {
   return {
     film: b.film,
     plakat: film?.plakat || "",
-    tag: b.tag,
+    tag: tg,
     zeit: z,
     ende: film?.dauer ? ende(z, film.dauer) : "23:59",
     saal: s,
@@ -220,8 +247,9 @@ async function ladeBuchungen() {
     const neuGebucht = {};
     const neuKarten = [];
     liste.forEach((b) => {
+      const tg = tagNormal(b.tag);
       const z = zeitNormal(b.uhrzeit);
-      const k = b.tag + "|" + z + "|Saal" + b.saal;
+      const k = tg + "|" + z + "|Saal" + b.saal;
       neuGebucht[k] = neuGebucht[k] || [];
       if (!neuGebucht[k].includes(b.sitz)) neuGebucht[k].push(b.sitz);
       neuKarten.push(karteAusBuchung(b));
